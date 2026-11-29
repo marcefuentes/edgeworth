@@ -21,7 +21,7 @@ from scenes.boxes import (
     _play_endowment_trade,
 )
 from scenes.maps import _PersonStageMap
-from style import grey_for_level
+from style import ic_color
 
 
 def _economy():
@@ -67,7 +67,7 @@ class FullNarrative(_PersonStageMap):
         # Morph Iván's optimum IC with the shrink; keep the green dot; only his name.
         u_b = utility(*stage.consume_b, eco.alpha)
         ic_box = box.plot_ic_b_sw(u_b, eco.alpha, stroke_width=3.5)
-        ic_box.set_stroke(color=grey_for_level(1.0))
+        ic_box.set_stroke(color=ic_color(1.0, eco.agent_b.color))
         # Pin ticks (and the dot) to the pre-shrink screen point for this bundle.
         # always_redraw via axes.c2p drifts while NumberLines shorten; shared
         # goods 2/4/6 stay put, so static ticks stay aligned with the dot.
@@ -124,13 +124,12 @@ class FullNarrative(_PersonStageMap):
         """
         stage = eco.stage("exchange")
         box = box_old
-        ic_hi = grey_for_level(1.0)
         u_a0 = utility(*stage.produce_a, eco.alpha)
         u_b0 = utility(*stage.produce_b, eco.alpha)
         ic_a0 = box.plot_ic_a(u_a0, eco.alpha, stroke_width=3.5)
         ic_b0 = box.plot_ic_b(u_b0, eco.alpha, stroke_width=3.5)
-        ic_a0.set_stroke(color=ic_hi)
-        ic_b0.set_stroke(color=ic_hi)
+        ic_a0.set_stroke(color=ic_color(1.0, eco.agent_a.color))
+        ic_b0.set_stroke(color=ic_color(1.0, eco.agent_b.color))
 
         keep = {name_a, name_b, box, eq_old, cursors}
         extras = [m for m in list(self.mobjects) if m not in keep]
@@ -168,13 +167,16 @@ class FullNarrative(_PersonStageMap):
         stage = eco.stage("specialization")
         # Keep Iván's upside-down NE titles/numbers after the autarky rotate-in.
         box_new = _make_box(eco, stage, b_labels_rotated=True)
-        ic_hi = grey_for_level(1.0)
         u_aut_a = utility(*aut.consume_a, eco.alpha)
         u_aut_b = utility(*aut.consume_b, eco.alpha)
         autarky_a_new = box_new.plot_ic_a(u_aut_a, eco.alpha, stroke_width=3.5)
         autarky_b_new = box_new.plot_ic_b(u_aut_b, eco.alpha, stroke_width=3.5)
-        autarky_a_new.set_stroke(color=ic_hi, opacity=ENDOWMENT_DIM_OPACITY)
-        autarky_b_new.set_stroke(color=ic_hi, opacity=ENDOWMENT_DIM_OPACITY)
+        autarky_a_new.set_stroke(
+            color=ic_color(1.0, eco.agent_a.color), opacity=ENDOWMENT_DIM_OPACITY
+        )
+        autarky_b_new.set_stroke(
+            color=ic_color(1.0, eco.agent_b.color), opacity=ENDOWMENT_DIM_OPACITY
+        )
 
         # Exchange finals stay attached to the dot; remorph onto the larger box.
         ox, oy = ex.consume_a
@@ -182,8 +184,8 @@ class FullNarrative(_PersonStageMap):
         u_ex_b = utility(stage.total_x - ox, stage.total_y - oy, eco.alpha)
         ic_ex_a = box_new.plot_ic_a(u_ex_a, eco.alpha, stroke_width=3.5)
         ic_ex_b = box_new.plot_ic_b(u_ex_b, eco.alpha, stroke_width=3.5)
-        ic_ex_a.set_stroke(color=ic_hi)
-        ic_ex_b.set_stroke(color=ic_hi)
+        ic_ex_a.set_stroke(color=ic_color(1.0, eco.agent_a.color))
+        ic_ex_b.set_stroke(color=ic_color(1.0, eco.agent_b.color))
         new_cursors = box_new.cursor_ticks(ox, oy)
 
         keep = {name_a, name_b, box_old, autarky_a, autarky_b, eq, ic_a, ic_b, cursors}

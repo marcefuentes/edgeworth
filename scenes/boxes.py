@@ -26,7 +26,7 @@ from style import (
     DOT_Z_INDEX,
     IC_LEVEL_FACTORS,
     allocation_dot,
-    grey_for_level,
+    ic_color,
     person_name,
     person_name_stacked,
 )
@@ -147,7 +147,11 @@ def _play_dot_ic_move(
         if u <= EPS:
             return VMobject()
         curve = box.plot_ic_a(u, eco.alpha, stroke_width=3.5)
-        return curve.set_stroke(color=grey_for_level(_utility_level(u, u_a_lo, u_a_hi)))
+        return curve.set_stroke(
+            color=ic_color(
+                _utility_level(u, u_a_lo, u_a_hi), eco.agent_a.color
+            )
+        )
 
     def _live_b():
         xa, ya = _bundle()
@@ -155,7 +159,11 @@ def _play_dot_ic_move(
         if u <= EPS:
             return VMobject()
         curve = box.plot_ic_b(u, eco.alpha, stroke_width=3.5)
-        return curve.set_stroke(color=grey_for_level(_utility_level(u, u_b_lo, u_b_hi)))
+        return curve.set_stroke(
+            color=ic_color(
+                _utility_level(u, u_b_lo, u_b_hi), eco.agent_b.color
+            )
+        )
 
     live_a = always_redraw(_live_a)
     live_b = always_redraw(_live_b)
@@ -180,11 +188,10 @@ def _play_dot_ic_move(
     if not settle:
         return live_a, live_b, cursors
 
-    ic_hi = grey_for_level(1.0)
     ic_a = box.plot_ic_a(u_a1, eco.alpha, stroke_width=3.5)
     ic_b = box.plot_ic_b(u_b1, eco.alpha, stroke_width=3.5)
-    ic_a.set_stroke(color=ic_hi)
-    ic_b.set_stroke(color=ic_hi)
+    ic_a.set_stroke(color=ic_color(1.0, eco.agent_a.color))
+    ic_b.set_stroke(color=ic_color(1.0, eco.agent_b.color))
     final_cursors = box.cursor_ticks(*end)
     scene.add(ic_a, ic_b, final_cursors)
     scene.bring_to_front(ic_a, ic_b, final_cursors, eq)
@@ -239,7 +246,6 @@ def _play_endowment_trade(
         endow = _away_from_axes(raw_endow, stage.total_x, stage.total_y)
         u_a0 = utility(*endow, eco.alpha)
         u_b0 = utility(stage.total_x - endow[0], stage.total_y - endow[1], eco.alpha)
-    ic_hi = grey_for_level(1.0)
     ic_a0 = ic_b0 = None
 
     if intro == "after_corner":
@@ -257,8 +263,8 @@ def _play_endowment_trade(
         if not skip_endowment_ics:
             ic_a0 = box.plot_ic_a(u_a0, eco.alpha, stroke_width=3.5)
             ic_b0 = box.plot_ic_b(u_b0, eco.alpha, stroke_width=3.5)
-            ic_a0.set_stroke(color=ic_hi)
-            ic_b0.set_stroke(color=ic_hi)
+            ic_a0.set_stroke(color=ic_color(1.0, eco.agent_a.color))
+            ic_b0.set_stroke(color=ic_color(1.0, eco.agent_b.color))
 
         if intro == "sequential":
             scene.play(FadeIn(name_a), FadeIn(name_b), FadeIn(box))
@@ -403,7 +409,7 @@ def _play_autarky_box(
         for u in levels_b:
             t = (u - levels_b[0]) / (levels_b[-1] - levels_b[0])
             curve = box.plot_ic_b_sw(u, eco.alpha, stroke_width=3)
-            curve.set_stroke(color=grey_for_level(t))
+            curve.set_stroke(color=ic_color(t, eco.agent_b.color))
             scene.play(Write(curve), run_time=0.4)
             scene.bring_to_front(cursors, eq)
             drawn_b.add(curve)
@@ -451,7 +457,7 @@ def _play_autarky_box(
     for u in levels_a:
         t = (u - levels_a[0]) / (levels_a[-1] - levels_a[0])
         curve = box.plot_ic_a(u, eco.alpha, stroke_width=3)
-        curve.set_stroke(color=grey_for_level(t))
+        curve.set_stroke(color=ic_color(t, eco.agent_a.color))
         scene.play(Write(curve), run_time=0.4)
         scene.bring_to_front(cursors, eq)
         drawn_a.add(curve)

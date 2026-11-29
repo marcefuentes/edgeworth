@@ -27,8 +27,8 @@ from style import (
     DOT_Z_INDEX,
     IC_LEVEL_FACTORS,
     allocation_dot,
-    grey_for_ic_family,
-    grey_for_level,
+    ic_color,
+    ic_color_family,
     person_name,
     person_name_stacked,
 )
@@ -62,19 +62,35 @@ class _PersonStageMap(Scene):
             return person_name_stacked(agent.name, color=agent.color)
         return person_name(agent.name, color=agent.color)
 
-    def _recolor_map_frame(self, axes, name, agent, *, stacked: bool = False):
-        """Swap person name + axis chrome color; keep geometry and ICs in place."""
+    def _recolor_map_frame(
+        self,
+        axes,
+        name,
+        agent,
+        *,
+        stacked: bool = False,
+        ic_family=None,
+        ic_levels=None,
+    ):
+        """Swap person name + axis chrome; retint any IC family to the new agent."""
         new_name = self._agent_name(agent, stacked=stacked)
         axes.color = agent.color
-        # Crossfade names (no letter-morph) in the same play as the chrome recolor.
+        # Crossfade names (no letter-morph) in the same play as chrome + IC retint.
         new_name.set_opacity(0)
         self.add(new_name)
-        self.play(
+        anims = [
             name.animate.set_opacity(0),
             new_name.animate.set_opacity(1),
             axes.animate.set_color(agent.color),
-            run_time=0.7,
-        )
+        ]
+        if ic_family is not None and ic_levels is not None:
+            u_lo, u_hi = ic_levels[0], ic_levels[-1]
+            for i, curve in enumerate(ic_family):
+                t = 0.0 if u_hi <= u_lo else (ic_levels[i] - u_lo) / (u_hi - u_lo)
+                anims.append(
+                    curve.animate.set_stroke(color=ic_color_family(t, agent.color))
+                )
+        self.play(*anims, run_time=0.7)
         self.remove(name)
         return new_name
 
@@ -121,7 +137,7 @@ class _PersonStageMap(Scene):
             u_corner = utility(*ppf_point(agent.a_x, agent.a_y, t_lo), eco.alpha)
             u = _u()
             t = 0.0 if u_opt <= u_corner else (u - u_corner) / (u_opt - u_corner + 1e-9)
-            return grey_for_level(max(0.0, min(1.0, t)))
+            return ic_color(max(0.0, min(1.0, t)), agent.color)
 
         def _highlight_family(_mob=None):
             u = _u()
@@ -134,9 +150,9 @@ class _PersonStageMap(Scene):
                 t = 0.0 if u_hi_f <= u_lo_f else (ic_levels[i] - u_lo_f) / (u_hi_f - u_lo_f)
                 if i == active:
                     # Full light — family resting colors stay darker so this pops.
-                    curve.set_stroke(color=grey_for_level(1.0), width=3.5)
+                    curve.set_stroke(color=ic_color(1.0, agent.color), width=3.5)
                 else:
-                    curve.set_stroke(color=grey_for_ic_family(t), width=3)
+                    curve.set_stroke(color=ic_color_family(t, agent.color), width=3)
 
         budget = (
             existing_budget
@@ -200,7 +216,9 @@ class _PersonStageMap(Scene):
         self.play(tracker.animate.set_value(t_opt), run_time=1.4, rate_func=linear)
 
         dot.clear_updaters()
-        final_ic = axes.plot_ic(u_opt, eco.alpha, grey_for_level(1.0), stroke_width=3.5)
+        final_ic = axes.plot_ic(
+            u_opt, eco.alpha, ic_color(1.0, agent.color), stroke_width=3.5
+        )
         final_cursors = axes.cursor_ticks(*optimum, agent.color)
         self.play(
             FadeOut(live_ic),
@@ -235,17 +253,23 @@ class _PersonStageMap(Scene):
         drawn = VGroup()
         for u in u_levels:
             t = (u - u_lo) / (u_hi - u_lo)
-            curve = axes.plot_ic(u, eco.alpha, grey_for_ic_family(t), stroke_width=3)
+            curve = axes.plot_ic(
+                u, eco.alpha, ic_color_family(t, agent_a.color), stroke_width=3
+            )
             self.play(Write(curve), run_time=0.4)
             drawn.add(curve)
         self.wait(2.5)
 
-        # --- 2) Same ICs under Iván's name/colors ---
-        name = self._recolor_map_frame(axes, name, agent_b, stacked=True)
+        # --- 2) Same ICs under Iván's name/colors (retint family with him) ---
+        name = self._recolor_map_frame(
+            axes, name, agent_b, stacked=True, ic_family=drawn, ic_levels=u_levels
+        )
         self.wait(2.5)
 
         # --- 3) Back to Gonzalo; PPF with IC family lit by the green dot ---
-        name = self._recolor_map_frame(axes, name, agent_a)
+        name = self._recolor_map_frame(
+            axes, name, agent_a, ic_family=drawn, ic_levels=u_levels
+        )
         budget_a, final_ic_a, dot, final_cursors_a = self._play_ppf_optimum(
             axes,
             agent_a,
@@ -281,7 +305,7 @@ class _PersonStageMap(Scene):
             else:
                 level = 0.35 + 0.65 * (u - u_min) / (u_max - u_min)
             return axes.plot_ic(
-                u, eco.alpha, grey_for_level(level), stroke_width=3.5
+                u, eco.alpha, ic_color(level, agent_b.color), stroke_width=3.5
             )
 
         live_handoff = always_redraw(_handoff_ic)
@@ -310,7 +334,10 @@ class _PersonStageMap(Scene):
         dot.clear_updaters()
         dot.move_to(axes.c2p(*end_bundle))
         handoff_ic = axes.plot_ic(
-            max(u_hi, EPS), eco.alpha, grey_for_level(1.0), stroke_width=3.5
+            max(u_hi, EPS),
+            eco.alpha,
+            ic_color(1.0, agent_b.color),
+            stroke_width=3.5,
         )
         # Freeze cursors at the handoff end; Iván's PPF beat reuses them via existing.
         end_cursors = axes.cursor_ticks(*end_bundle, agent_b.color)

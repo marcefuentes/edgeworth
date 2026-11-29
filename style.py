@@ -31,6 +31,13 @@ def allocation_dot(point, *, radius: float = 0.1) -> Dot:
 IC_LEVEL_FACTORS = (0.35, 0.55, 0.75, 0.90, 1.0)
 # Resting IC-family greys stay in a darker band so a lit curve can pop to full light.
 IC_FAMILY_GREY_MAX = 0.55
+# Blend of agent axis color into IC greys — readable teal vs gold, still mostly grey.
+IC_AXIS_TINT = 0.38
+
+
+def _hex_rgb(color: str) -> tuple[int, int, int]:
+    h = color.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def grey_for_level(t: float) -> str:
@@ -43,6 +50,24 @@ def grey_for_level(t: float) -> str:
 def grey_for_ic_family(t: float) -> str:
     """Resting indifference-curve family (darker than a green-dot highlight)."""
     return grey_for_level(max(0.0, min(1.0, t)) * IC_FAMILY_GREY_MAX)
+
+
+def ic_color(t: float, tint: str, *, amount: float = IC_AXIS_TINT) -> str:
+    """IC stroke: grey ladder with a very slight tint of the agent axis color."""
+    gr, gg, gb = _hex_rgb(grey_for_level(t))
+    tr, tg, tb = _hex_rgb(tint)
+    a = max(0.0, min(1.0, amount))
+    r = int(round(gr * (1.0 - a) + tr * a))
+    g = int(round(gg * (1.0 - a) + tg * a))
+    b = int(round(gb * (1.0 - a) + tb * a))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def ic_color_family(t: float, tint: str, *, amount: float = IC_AXIS_TINT) -> str:
+    """Resting IC-family stroke with a slight agent tint."""
+    return ic_color(
+        max(0.0, min(1.0, t)) * IC_FAMILY_GREY_MAX, tint, amount=amount
+    )
 
 
 def mono(
