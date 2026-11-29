@@ -14,7 +14,6 @@ from manim import (
     Dot,
     FadeIn,
     FadeOut,
-    FadeTransform,
     Line,
     ReplacementTransform,
     Rotate,
@@ -378,6 +377,7 @@ class EdgeworthBox(VGroup):
 
         self.color_a = color_a
         self.color_b = color_b
+        self.labels_a = labels_a
         self.chrome_a = VGroup(self.axes_a, xa, ya, labels_a)
         self.border = border
 
@@ -575,24 +575,29 @@ class EdgeworthBox(VGroup):
         """Grow the NE frontier to ``target``; SW ticks/numbers stay put.
 
         Axis lines lengthen about the shared SW origin. New ticks/numbers past
-        the old totals fade in; agent B's NE chrome morphs with the corner.
-        Optional ``morphs`` are ``(source, dest)`` pairs (e.g. ICs) transformed
-        in parallel. The scene ends with ``target`` as the live box.
+        the old totals fade in. Agent B's NE chrome moves in pieces: same-valued
+        tick labels slide to their new positions (never morph into other digits);
+        only genuinely new marks fade in. Optional ``morphs`` are ``(source, dest)``
+        pairs transformed in parallel. The scene ends with ``target`` as the live box.
         """
         sw = self.c2p(0, 0)
         new_br = target.c2p(target.total_x, 0)
         new_tl = target.c2p(0, target.total_y)
 
-        # Detach existing A ticks so lengthening the NumberLines cannot move them.
+        # Pin existing A ticks + number labels so lengthening NumberLines cannot
+        # drag or double them (shadow axes / labels during the grow).
         x_axis = self.axes_a.x_axis
         y_axis = self.axes_a.y_axis
         x_ticks = x_axis.ticks
         y_ticks = y_axis.ticks
         x_axis.remove(x_ticks)
         y_axis.remove(y_ticks)
-        scene.add(x_ticks, y_ticks)
+        labels_a = self.labels_a
+        if labels_a in self.chrome_a.submobjects:
+            self.chrome_a.remove(labels_a)
+        scene.add(x_ticks, y_ticks, labels_a)
 
-        new_marks = VGroup()
+        new_marks_a = VGroup()
         for x in target._tick_values(target.total_x):
             if x <= self.total_x + 1e-9:
                 continue
@@ -602,7 +607,7 @@ class EdgeworthBox(VGroup):
             label = mono(f"{x:g}", font_size=AXIS_NUMBER_SIZE, color=self.color_a).next_to(
                 p, DOWN, buff=0.12
             )
-            new_marks.add(tick, label)
+            new_marks_a.add(tick, label)
         for y in target._tick_values(target.total_y):
             if y <= self.total_y + 1e-9:
                 continue
@@ -612,26 +617,79 @@ class EdgeworthBox(VGroup):
             label = mono(f"{y:g}", font_size=AXIS_NUMBER_SIZE, color=self.color_a).next_to(
                 p, LEFT, buff=0.12
             )
-            new_marks.add(tick, label)
+            new_marks_a.add(tick, label)
 
-        chrome_b_target = target.chrome_b.copy()
+        # --- Agent B: move same-valued marks; fade in only new ones ------------
+        # chrome_b = VGroup(b_geom, b_labels_sw); labels_sw = VGroup(title_x, title_y, nums)
+        # nums are ordered x-values then y-values (B's own goods).
+        new_geom = target._make_b_ne_geom(self.color_b)
+        new_labels = target.b_labels_sw.copy()  # already rotated when target was built
+        old_x_vals = self._tick_values(self.total_x)
+        old_y_vals = self._tick_values(self.total_y)
+        new_x_vals = target._tick_values(target.total_x)
+        new_y_vals = target._tick_values(target.total_y)
+
+        old_geom = self.b_geom
+        old_bx_axis, old_by_axis = old_geom[0], old_geom[1]
+        old_bx_ticks, old_by_ticks = list(old_geom[2]), list(old_geom[3])
+        new_bx_ticks, new_by_ticks = list(new_geom[2]), list(new_geom[3])
+
+        old_lab = self.b_labels_sw
+        old_titles = (old_lab[0], old_lab[1])
+        old_nums = list(old_lab[2])
+        new_titles = (new_labels[0], new_labels[1])
+        new_nums = list(new_labels[2])
+        # nums layout: len(x_vals) x-labels then len(y_vals) y-labels
+        n_old_x, n_new_x = len(old_x_vals), len(new_x_vals)
+
+        def _match_move(old_items, old_vals, new_items, new_vals):
+            """Transform each old mark onto the new mark with the same value."""
+            moves = []
+            fresh = VGroup()
+            new_by_val = {f"{v:g}": m for v, m in zip(new_vals, new_items)}
+            old_vals_g = {f"{v:g}" for v in old_vals}
+            for v, m in zip(old_vals, old_items):
+                key = f"{v:g}"
+                if key in new_by_val:
+                    moves.append(Transform(m, new_by_val[key].copy()))
+            for v, m in zip(new_vals, new_items):
+                if f"{v:g}" not in old_vals_g:
+                    fresh.add(m.copy())
+            return moves, fresh
+
+        b_anims = [
+            Transform(old_bx_axis, new_geom[0].copy()),
+            Transform(old_by_axis, new_geom[1].copy()),
+            Transform(old_titles[0], new_titles[0].copy()),
+            Transform(old_titles[1], new_titles[1].copy()),
+        ]
+        move_x, fresh_x = _match_move(old_bx_ticks, old_x_vals, new_bx_ticks, new_x_vals)
+        move_y, fresh_y = _match_move(old_by_ticks, old_y_vals, new_by_ticks, new_y_vals)
+        old_num_x, old_num_y = old_nums[:n_old_x], old_nums[n_old_x:]
+        new_num_x, new_num_y = new_nums[:n_new_x], new_nums[n_new_x:]
+        move_nx, fresh_nx = _match_move(old_num_x, old_x_vals, new_num_x, new_x_vals)
+        move_ny, fresh_ny = _match_move(old_num_y, old_y_vals, new_num_y, new_y_vals)
+        b_anims.extend(move_x + move_y + move_nx + move_ny)
+        new_marks_b = VGroup(*fresh_x, *fresh_y, *fresh_nx, *fresh_ny)
+
         anims = [
             x_axis.animate.put_start_and_end_on(sw, new_br),
             y_axis.animate.put_start_and_end_on(sw, new_tl),
-            FadeTransform(self.chrome_b, chrome_b_target),
+            *b_anims,
         ]
         # Open autarky boxes omit the grey border; closed ones morph it with the grow.
         if self.border in self.submobjects:
             anims.insert(0, Transform(self.border, target.border.copy()))
-        if len(new_marks) > 0:
-            anims.append(FadeIn(new_marks))
+        if len(new_marks_a) > 0:
+            anims.append(FadeIn(new_marks_a))
+        if len(new_marks_b) > 0:
+            anims.append(FadeIn(new_marks_b))
         for src, dst in morphs:
             anims.append(ReplacementTransform(src, dst))
         scene.play(*anims, run_time=run_time)
 
-        # Swap to the canonical larger box (plotting / c2p stay correct).
-        # Morph destinations stay — ReplacementTransform already put them on scene.
-        scene.remove(self, x_ticks, y_ticks, new_marks, chrome_b_target)
+        # Canonical larger box only — drop every temporary grow leftover.
+        scene.remove(self, x_ticks, y_ticks, labels_a, new_marks_a, new_marks_b)
         scene.add(target)
 
     def c2p(self, x: float, y: float):
