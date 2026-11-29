@@ -14,6 +14,15 @@ Default economy: **Gonzalo–Iván** (truchas & manzanas), three stages:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+# Optional: linting
+pip install -r requirements-dev.txt
+```
+
+## Lint
+
+```bash
+source .venv/bin/activate
+pylint geometry.py layout.py mobjects.py style.py data scenes
 ```
 
 ## Render

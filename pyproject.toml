@@ -1,0 +1,40 @@
+[tool.pylint.main]
+ignore-paths = [
+    "^media/.*",
+    "^\\.venv/.*",
+    "^__pycache__/.*",
+    "^.*/__pycache__/.*",
+]
+jobs = 0
+# Scene modules prepend the repo root to sys.path before local imports.
+init-hook = 'import sys; from pathlib import Path; sys.path.insert(0, str(Path(".").resolve()))'
+
+[tool.pylint.messages_control]
+disable = [
+    # Style / size: Manim scenes and chart builders are inherently long and arg-heavy.
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-locals",
+    "too-many-branches",
+    "too-many-statements",
+    "too-many-instance-attributes",
+    # Intentional: scenes insert repo root on sys.path before imports.
+    "wrong-import-position",
+    # Box grow/morph helpers read sibling private geometry builders.
+    "protected-access",
+    # Manim VMobject subclasses leave abstract geometry hooks unimplemented.
+    "abstract-method",
+]
+
+[tool.pylint.basic]
+good-names = [
+    "i", "j", "k", "x", "y", "u", "t", "a", "b",
+    "eq", "sw", "ne", "id", "ax", "bx", "by", "xa", "ya",
+    "ex", "ox", "oy", "lo", "hi",
+]
+
+[tool.pylint.format]
+max-line-length = 100

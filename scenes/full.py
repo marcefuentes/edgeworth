@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from manim import FadeIn, FadeOut, ReplacementTransform, Scene
+from manim import FadeIn, FadeOut, ReplacementTransform
 
 from data import get_economy
 from geometry import utility
@@ -41,11 +41,12 @@ class FullNarrative(_PersonStageMap):
         box, ic_a, ic_b, autarky_a, autarky_b, eq, cursors = self._exchange_box(
             eco, name_a, name_b, box, eq, cursors
         )
-        box, autarky_a, autarky_b, eq, ic_a, ic_b, cursors = self._grow_to_specialization(
+        # Autarky ICs stay on scene (dimmed); specialization only moves the live pair.
+        box, _, _, eq, ic_a, ic_b, cursors = self._grow_to_specialization(
             eco, box, name_a, name_b, ic_a, ic_b, autarky_a, autarky_b, eq, cursors
         )
         self._specialization_box(
-            eco, box, name_a, name_b, autarky_a, autarky_b, eq, ic_a, ic_b, cursors
+            eco, box, name_a, name_b, eq, ic_a, ic_b, cursors
         )
 
     def _autarky_maps(self, eco):
@@ -208,14 +209,13 @@ class FullNarrative(_PersonStageMap):
         self.bring_to_front(new_cursors, eq)
         return box_new, autarky_a_new, autarky_b_new, eq, ic_ex_a, ic_ex_b, new_cursors
 
-    def _specialization_box(
-        self, eco, box, name_a, name_b, autarky_a, autarky_b, eq, ic_a, ic_b, cursors
-    ):
+    def _specialization_box(self, eco, box, name_a, name_b, eq, ic_a, ic_b, cursors):
         """Specialize to the NW corner → contract → trade.
 
         Live ICs accompany the move to the true corner (w=0) and vanish on
         arrival. They reappear when the allocation leaves the corner toward the
-        contract. Dimmed autarky ICs stay as the only reference.
+        contract. Dimmed autarky ICs (already on scene from the grow) stay as
+        the only reference.
         """
         stage = eco.stage("specialization")
         aut = eco.stage("autarky")
